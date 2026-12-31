@@ -21,3 +21,5 @@ Always happy to learn, build, and connect. 👋
 <p align="center">
   <img src="./assets/cat-walk.svg" width="100%" alt="Yürüyen kedi" />
 </p>
+
+<p align="right"><sub><a href="https://open-meteo.com/">Open-Meteo</a></sub></p>
