@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ankara'nın anlık saatine ve havasına göre animasyonlu banner (SVG) üretir."""
-import argparse, json, math, random, sys, time, urllib.request
+import argparse, json, math, random, re, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 
 import cat
@@ -275,7 +275,24 @@ def render(data, now):
         f'<text x="15" y="89" font-size="11.5" opacity=".8">Nem %{round(cur["relative_humidity_2m"])} · Rüzgâr {round(wind)} km/sa</text>'
         f'<text x="15" y="104" font-size="11.5" opacity=".8">Gün doğumu {sunrise:%H:%M} · Gün batımı {sunset:%H:%M}</text></g>')
     add("</g></svg>")
-    return "".join(s)
+    return shield("".join(s))
+
+
+def shield(svg):
+    """Telefonların zorla karanlık modu düz koyu renkleri açıp görseli puslu yapıyor.
+    Degradeyle boyanan yüzeylere dokunmadığı için her düz rengi tek renkli degradeye çevirir."""
+    colours = {}
+
+    def swap(m):
+        c = m.group(2).lower()
+        c = "".join(ch * 2 for ch in c) if len(c) == 3 else c
+        colours[c] = True
+        return f'{m.group(1)}="url(#k{c})"'
+
+    svg = re.sub(r'\b(fill|stroke)="#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})"', swap, svg)
+    defs = "".join(f'<linearGradient id="k{c}" gradientUnits="userSpaceOnUse" x1="0" x2="{W}">'
+                   f'<stop stop-color="#{c}"/><stop offset="1" stop-color="#{c}"/></linearGradient>' for c in colours)
+    return svg.replace("<defs>", "<defs>" + defs, 1)
 
 
 def main():
