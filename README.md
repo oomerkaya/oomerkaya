@@ -1,16 +1,23 @@
+<p align="center">
+  <img src="./assets/sky.svg" width="100%" alt="Ömer Faruk Kaya: gündüz, yağmur, gökkuşağı, gece ve kar arasında değişen şehir manzarasında bir kedi" />
+</p>
+
 # Merhaba, ben Ömer Faruk Kaya 👋
 
-Gazi Üniversitesi Yönetim Bilişim Sistemleri bölümünde 3. sınıf öğrencisiyim. 
+Gazi Üniversitesi Yönetim Bilişim Sistemleri bölümünde 3. sınıf öğrencisiyim.
 
-## Hakkımda
+## 🐾 Hakkımda
 
 - 🎓 Gazi Üniversitesi — Yönetim Bilişim Sistemleri, 3. sınıf
 
-
 Yeni şeyler öğrenmeyi, öğrendiklerimi uygulamaya dökmeyi ve teknolojinin günlük iş süreçlerini nasıl kolaylaştırabileceğini keşfetmeyi seviyorum.
 
-## About me
+## 🌙 About me
 
 I’m a third-year Management Information Systems student at Gazi University. I enjoy exploring how technology can make everyday business processes better.
 
 Always happy to learn, build, and connect. 👋
+
+<p align="center">
+  <img src="./assets/cat-walk.svg" width="100%" alt="Yürüyen kedi" />
+</p>
