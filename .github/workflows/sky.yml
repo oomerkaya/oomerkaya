@@ -2,11 +2,11 @@ name: Ankara gökyüzü
 
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["scripts/generate_sky.py", ".github/workflows/sky.yml"]
+    paths: ["scripts/**", ".github/workflows/sky.yml"]
 
 permissions:
   contents: write
@@ -18,18 +18,26 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
       - name: Banner üret
-        run: mkdir -p dist && python3 scripts/generate_sky.py --out dist/sky.svg
+        run: |
+          mkdir -p dist
+          python3 scripts/generate_sky.py --out dist/sky.svg --save dist/data.json \
+            --cache "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/output/data.json"
       - name: output dalına yayınla (tek commit, geçmiş şişmez)
         run: |
           cd dist
           git init -q -b output
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sky.svg
+          git add sky.svg data.json
           git commit -qm "Ankara gökyüzü güncellendi"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
+          for i in 1 2 3 4; do
+            git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
         env:
           GH_TOKEN: ${{ github.token }}

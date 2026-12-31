@@ -1,7 +1,7 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/oomerkaya/oomerkaya/output/sky.svg" width="100%" alt="Ankara'nın güncel saati ve hava durumuna göre değişen animasyonlu manzara ve bir kedi" />
 </p>
-<p align="center"><sub>Ankara'nın hava durumu yaklaşık 30 dakikada bir güncellenir · Veri: <a href="https://open-meteo.com/">Open-Meteo</a></sub></p>
+<p align="center"><sub>Ankara'nın hava durumu düzenli olarak (hedef: 15 dakikada bir) güncellenir · Veri: <a href="https://open-meteo.com/">Open-Meteo</a></sub></p>
 
 # Merhaba, ben Ömer Faruk Kaya 👋
 

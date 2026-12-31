@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Ankara'nın anlık saatine ve havasına göre animasyonlu banner (SVG) üretir."""
-import argparse, json, math, random, urllib.request
+import argparse, json, math, random, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
+
+import cat
 
 LAT, LON = 39.93, 32.86
 TZ = timezone(timedelta(hours=3))
@@ -13,8 +15,22 @@ URL = ("https://api.open-meteo.com/v1/forecast?latitude=39.93&longitude=32.86"
        "&timezone=Europe%2FIstanbul&forecast_days=1")
 
 
-def fetch():
-    with urllib.request.urlopen(URL, timeout=30) as r:
+def fetch(cache_url=None, attempts=4, wait=10):
+    """Hava verisini alır; servis yanıt vermezse son başarılı veriyi kullanır."""
+    for i in range(attempts):
+        try:
+            with urllib.request.urlopen(URL, timeout=20) as r:
+                data = json.load(r)
+            data["fetched_at"] = datetime.now(TZ).isoformat(timespec="minutes")
+            return data
+        except (OSError, ValueError) as e:
+            print(f"hava verisi alınamadı ({i + 1}/{attempts}): {e}", file=sys.stderr)
+            if i + 1 < attempts:
+                time.sleep(wait * (i + 1))
+    if not cache_url:
+        raise SystemExit("hava verisi yok")
+    with urllib.request.urlopen(cache_url, timeout=20) as r:
+        print("önbellekteki son veri kullanılıyor", file=sys.stderr)
         return json.load(r)
 
 
@@ -71,6 +87,7 @@ def render(data, now):
     code, temp, wind = cur["weather_code"], cur["temperature_2m"], cur["wind_speed_10m"]
     cloud = cur["cloud_cover"]
     sunrise, sunset = (datetime.fromisoformat(day[k][0]).replace(tzinfo=TZ) for k in ("sunrise", "sunset"))
+    sunrise, sunset = (t.replace(year=now.year, month=now.month, day=now.day) for t in (sunrise, sunset))
     rain = code in range(51, 68) or code in (80, 81, 82) or code >= 95
     snow = code in (71, 73, 75, 77, 85, 86)
     fog = code in (45, 48)
@@ -90,7 +107,10 @@ def render(data, now):
     add = s.append
     add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
         f'aria-label="Ankara {now:%H:%M}: {describe(code)}, {round(temp)} derece">')
-    add("<style>"
+    add("<style>" + cat.CSS +
+        "@keyframes flap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-.6)}}"
+        "@keyframes fly{from{transform:translate(-80px,0)}to{transform:translate(1040px,-40px)}}"
+        "@keyframes smoke{0%{opacity:0;transform:translate(0,0) scale(.4)}20%{opacity:.5}100%{opacity:0;transform:translate(var(--dx),-52px) scale(2.2)}}"
         "@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(1000px)}}"
         f"@keyframes fall{{from{{transform:translate({slant:.1f}px,-60px)}}to{{transform:translate({-slant * 3:.1f}px,330px)}}}}"
         "@keyframes flake{0%{transform:translate(0,-20px)}25%{transform:translate(9px,75px)}50%{transform:translate(-6px,160px)}75%{transform:translate(8px,245px)}100%{transform:translate(-3px,340px)}}"
@@ -100,12 +120,6 @@ def render(data, now):
         "@keyframes splash{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.4);opacity:0}}"
         "@keyframes flash{0%,86%,89%,93%,100%{opacity:0}87%{opacity:.75}91%{opacity:.45}}"
         "@keyframes haze{0%,100%{transform:translateX(-50px)}50%{transform:translateX(50px)}}"
-        "@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,1.035)}}"
-        "@keyframes tail{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(11deg)}}"
-        "@keyframes blink{0%,93%,100%{transform:scaleY(1)}95.5%{transform:scaleY(.08)}}"
-        "@keyframes ear{0%,88%,96%,100%{transform:rotate(0)}91%{transform:rotate(-11deg)}93%{transform:rotate(3deg)}}"
-        "@keyframes look{0%,30%,100%{transform:translateX(0)}38%,55%{transform:translateX(-1.8px)}65%,85%{transform:translateX(1.8px)}}"
-        "@keyframes zzz{0%{opacity:0;transform:translate(0,0)}25%{opacity:.95}100%{opacity:0;transform:translate(20px,-38px)}}"
         "@keyframes blinker{0%,45%{opacity:1}55%,100%{opacity:.15}}"
         "text{font-family:'Segoe UI',-apple-system,Helvetica,Arial,sans-serif}"
         "@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>")
@@ -123,8 +137,10 @@ def render(data, now):
     if rain or storm:
         cloud_col = mix(cloud_col, "#5b6575", .55)
     add("<defs>")
+    add(cat.defs())
     lg("sky", [(0, top, 1), (.55, mid, 1), (1, low, 1)])
     rg("puff", [(0, cloud_col, .95), (.6, cloud_col, .7), (1, cloud_col, 0)])
+    rg("shade", [(0, mix(cloud_col, "#33405c", .35), .6), (1, mix(cloud_col, "#33405c", .35), 0)])
     rg("halo", [(0, "#fff6c8", .95), (.25, "#ffd97a", .5), (1, "#ffb347", 0)])
     rg("sun", [(0, "#fffef2", 1), (.7, "#ffe27a", 1), (1, mix("#ffc23d", "#ff6b35", low_sun), 1)])
     rg("mhalo", [(0, "#dfe8ff", .45), (1, "#dfe8ff", 0)])
@@ -174,8 +190,19 @@ def render(data, now):
         dur = speed * rnd.uniform(.8, 1.5) / sc
         add(f'<g transform="translate(0 {rnd.uniform(5, 120):.0f})"><g style="animation:drift {dur:.0f}s linear {-rnd.uniform(0, dur):.1f}s infinite">'
             f'<g transform="scale({sc:.2f})" fill="url(#puff)">'
+            '<ellipse cx="90" cy="50" rx="96" ry="20" fill="url(#shade)"/>'
             '<ellipse cx="60" cy="42" rx="70" ry="24"/><ellipse cx="50" cy="30" rx="34" ry="30"/><ellipse cx="90" cy="22" rx="40" ry="34"/>'
-            '<ellipse cx="125" cy="38" rx="52" ry="23"/></g></g></g>')
+            '<ellipse cx="125" cy="38" rx="52" ry="23"/><ellipse cx="72" cy="16" rx="24" ry="20"/><ellipse cx="112" cy="24" rx="28" ry="22"/>'
+            '<ellipse cx="28" cy="42" rx="30" ry="15"/><ellipse cx="166" cy="44" rx="28" ry="12"/></g></g></g>')
+
+    # kuş sürüsü
+    if el > 0 and not (rain or snow or fog):
+        bird = mix("#27364f", "#0c1020", dark)
+        add('<g transform="translate(0 112)"><g style="animation:fly 26s linear -8s infinite">')
+        for bx, by, sc in ((0, 0, 1), (-22, 10, .8), (-40, -6, .9), (-58, 14, .7), (-18, -16, .65)):
+            add(f'<g transform="translate({bx} {by}) scale({sc})"><path d="M-9-3Q-4-6 0 0Q4-6 9-3" fill="none" stroke="{bird}" stroke-width="1.8" stroke-linecap="round" '
+                f'style="animation:flap {rnd.uniform(.45, .65):.2f}s ease-in-out {-rnd.random():.2f}s infinite"/></g>')
+        add("</g></g>")
 
     # uzak tepeler
     far = mix(mix("#7895ad", low, .35), "#0f1631", dark * .85)
@@ -216,6 +243,14 @@ def render(data, now):
             add(f'<rect x="{x - 1}" y="{y - 3}" width="{bw + 2}" height="5" rx="2.5" fill="#eef5ff"/>')
         x += bw + city.randint(1, 5)
 
+    # baca dumanları (rüzgârla yatar)
+    if temp < 16:
+        for cx in (70, 232, 452):
+            add(f'<rect x="{cx - 4}" y="240" width="8" height="34" fill="{near}"/><g transform="translate({cx} 238)" fill="{mix("#e8ecf2", "#6b748c", dark)}">')
+            for i in range(5):
+                add(f'<g style="--dx:{8 + wind * 1.6:.0f}px;animation:smoke 5s ease-out {-i:.0f}s infinite;opacity:0"><circle r="5"/></g>')
+            add("</g>")
+
     # duvar
     add(f'<rect y="{GROUND}" width="{W}" height="{H - GROUND}" fill="url(#wall)"/>')
     for row, yy in enumerate((309, 326, 343)):
@@ -232,7 +267,7 @@ def render(data, now):
     if fog:
         for yy, d in ((165, 19), (225, 27), (275, 23)):
             add(f'<g style="animation:haze {d}s ease-in-out infinite"><rect x="-100" y="{yy}" width="1100" height="70" fill="url(#mist)"/></g>')
-    add(cat(night and not (rain or storm), rain, snow or temp <= 3))
+    add(draw_cat(night and not (rain or storm), rain, snow or temp <= 3, dark))
     if rain:
         add('<g stroke="#cfe6ff" stroke-linecap="round">')
         for i in range(190 if heavy else 110):
@@ -263,9 +298,12 @@ def render(data, now):
     add('<g fill="#fff" stroke="#0d1428" stroke-opacity=".55" stroke-width="4" paint-order="stroke" stroke-linejoin="round">'
         '<text x="28" y="48" font-size="34" font-weight="700">Ömer Faruk Kaya</text>'
         '<text x="29" y="72" font-size="14" font-weight="600">Gazi Üniversitesi · Yönetim Bilişim Sistemleri</text></g>')
+    fetched = data.get("fetched_at")
+    stale = bool(fetched) and now - datetime.fromisoformat(fetched) > timedelta(hours=1)
+    status = f"ANKARA · hava verisi {datetime.fromisoformat(fetched):%H:%M}" if stale else f"ANKARA · {now:%d.%m.%Y %H:%M}"
     tmax, tmin = day["temperature_2m_max"][0], day["temperature_2m_min"][0]
     add('<g transform="translate(28 92)" fill="#fff"><rect width="262" height="112" rx="14" fill="url(#card)" stroke="#fff" stroke-opacity=".2"/>'
-        f'<circle cx="19" cy="21" r="4" fill="#4ade80" style="animation:glow 2s infinite"/><text x="30" y="25.5" font-size="12" font-weight="600" opacity=".85">ANKARA · {now:%d.%m.%Y %H:%M}</text>'
+        f'<circle cx="19" cy="21" r="4" fill="{"#fbbf24" if stale else "#4ade80"}" style="animation:glow 2s infinite"/><text x="30" y="25.5" font-size="12" font-weight="600" opacity=".85">{status}</text>'
         f'<text x="15" y="68" font-size="38" font-weight="700">{round(temp)}°</text>'
         f'<text x="98" y="51" font-size="15" font-weight="600">{describe(code)}</text>'
         f'<text x="98" y="69" font-size="12" opacity=".8">Hissedilen {round(cur["apparent_temperature"])}° · {round(tmax)}°/{round(tmin)}°</text>'
@@ -275,64 +313,33 @@ def render(data, now):
     return "".join(s)
 
 
-def cat(asleep, umbrella, scarf):
-    dark = 'fill="#8f4a16"'
-    p = ['<g transform="translate(770 299)"><ellipse cy="1" rx="47" ry="5" fill="#000" opacity=".28"/>']
+def draw_cat(asleep, umbrella, scarf, dark):
+    rnd = random.Random(9)
+    p = [f'<g transform="translate({760 if not asleep else 752} 299)"><ellipse cy="1" rx="56" ry="5.5" fill="#000" opacity=".3"/>']
     if umbrella:
-        p.append('<g><path d="M-36-42V-148" stroke="#3b3b48" stroke-width="3"/>'
-                 '<path d="M-104-138Q-92-190-36-192T32-138q-17-11-34 0-17-11-34 0-17-11-34 0-17-11-34 0Z" fill="#d7263d"/>'
-                 '<path d="M-36-192Q-70-176-70-139M-36-192Q-2-176-2-139M-36-192V-139" fill="none" stroke="#8e1426" stroke-width="1.5"/>'
-                 '<path d="M-36-192v-8" stroke="#3b3b48" stroke-width="3"/></g>')
-    # kuyruk
-    p.append('<g transform="translate(24 -12)"><g style="animation:tail 3.2s ease-in-out infinite">'
-             '<path d="M0 0C28 10 50-4 47-30c-2-16 3-24 10-28" fill="none" stroke="#d9802f" stroke-width="12" stroke-linecap="round"/>'
-             '<path d="M41-6l8 6M46-24l11 2M48-42l10 5" stroke="#8f4a16" stroke-width="4" stroke-linecap="round"/>'
-             '<path d="M53-54q1-2 4-4" stroke="#fff0d8" stroke-width="11" stroke-linecap="round"/></g></g>')
-    # gövde
-    p.append(f'<g style="animation:breathe {4.5 if asleep else 3}s ease-in-out infinite">'
-             '<path d="M-28 0C-38-22-27-52-14-66h28C27-52 38-22 28 0Z" fill="url(#fur)"/>'
-             '<path d="M0-62c-13 6-17 30-12 58h24C17-32 13-56 0-62Z" fill="#fff0d8"/>'
-             f'<path d="M-29-30q9 1 13 6-8 0-14 3ZM-28-16q8 0 12 5l-13 2ZM29-30q-9 1-13 6 8 0 14 3ZM28-16q-8 0-12 5l13 2Z" {dark}/></g>')
-    # arka ve ön patiler
-    p.append('<ellipse cx="-24" cy="-5" rx="12" ry="7" fill="#c9742b"/><ellipse cx="24" cy="-5" rx="12" ry="7" fill="#c9742b"/>'
-             '<path d="M-14-36V-7M14-36V-7" stroke="#e8903b" stroke-width="10" stroke-linecap="round"/>'
-             '<g fill="#fff0d8"><ellipse cx="-13" cy="-4" rx="10" ry="6"/><ellipse cx="13" cy="-4" rx="10" ry="6"/></g>'
-             '<path d="M-16-3v4M-10-3v4M10-3v4M16-3v4" stroke="#c9a57c" stroke-width="1.2"/>')
-    # baş
-    p.append('<g transform="translate(0 -80)">')
-    for side, delay in ((-1, 0), (1, -2.3)):
-        p.append(f'<g transform="scale({side} 1)"><g style="animation:ear 6s linear {delay}s infinite;transform-origin:16px -12px">'
-                 '<path d="M7-20Q22-38 27-37q4 14-1 29Z" fill="#e8903b"/><path d="M13-20Q21-30 24-30q2 9-1 17Z" fill="#f4a9a0"/></g></g>')
-    p.append('<path d="M-31 3C-31-15-17-25 0-25S31-15 31 3c0 7-4 9-2 13-8 0-13 9-29 9s-21-9-29-9c2-4-2-6-2-13Z" fill="url(#fur)"/>'
-             f'<path d="M-9-23l3 11 3-11ZM-2-24l2 14 2-14ZM3-23l3 11 3-11ZM-31-1l13 3-12 3ZM31-1l-13 3 12 3Z" {dark}/>'
-             '<ellipse cx="-7" cy="12" rx="10" ry="8" fill="#fff0d8"/><ellipse cx="7" cy="12" rx="10" ry="8" fill="#fff0d8"/>'
-             '<path d="M-4 6h8L0 11Z" fill="#c2575b"/><path d="M0 11v3q-4 5-8 1M0 14q4 5 8 1" fill="none" stroke="#6b3a20" stroke-width="1.3" stroke-linecap="round"/>'
-             '<path d="M-13 10-43 5M-13 14-42 16M-12 17-36 25M13 10 43 5M13 14 42 16M12 17 36 25" stroke="#fff8ec" stroke-width=".9" opacity=".9"/>')
-    if asleep:
-        p.append('<path d="M-20-2q7 6 14 0M6-2q7 6 14 0" fill="none" stroke="#3d2111" stroke-width="2" stroke-linecap="round"/>')
-    else:
-        for ex in (-13, 13):
-            p.append(f'<g transform="translate({ex} -2)"><g style="animation:blink 5s linear infinite">'
-                     '<ellipse rx="7" ry="7.6" fill="#b9d94a" stroke="#4a2a12" stroke-width="1.2"/>'
-                     '<g style="animation:look 9s ease-in-out infinite"><ellipse rx="2.6" ry="6" fill="#17100a"/><circle cx="-1.4" cy="-3" r="1.6" fill="#fff"/></g></g></g>')
+        p.append('<g><path d="M-46-50V-168" stroke="#3b3b48" stroke-width="3.5"/>'
+                 '<path d="M-120-158Q-108-214-46-216T28-158q-18-12-37 0-18-12-37 0-18-12-37 0-18-12-37 0Z" fill="#d7263d"/>'
+                 '<path d="M-46-216Q-84-198-83-158M-46-216Q-8-198-9-158M-46-216V-158" fill="none" stroke="#8e1426" stroke-width="1.5"/>'
+                 '<path d="M-46-216v-8" stroke="#3b3b48" stroke-width="3"/></g>')
+    p.append(cat.sleeping(rnd, scarf) if asleep else cat.sitting(rnd, dark, not umbrella, scarf))
+    # gece sahnenin ışığına uyum
     p.append("</g>")
-    if scarf:
-        p.append('<path d="M-22-62q22 12 44 0l2 10q-24 13-48 0Z" fill="#2563a8"/><path d="M10-52l13 1-2 27-12-2Z" fill="#2563a8"/>'
-                 '<path d="M10-32l12 2M-14-55v9M2-52v10" stroke="#e8eef8" stroke-width="2.5"/>')
-    if asleep:
-        for i in range(3):
-            p.append(f'<g style="animation:zzz 3.6s ease-out {-i * 1.2}s infinite;opacity:0"><text x="30" y="-108" font-size="{11 + i * 3}" font-weight="700" fill="#fff">z</text></g>')
-    p.append("</g>")
-    return "".join(p)
+    body = "".join(p)
+    return f'<g style="filter:brightness({1 - dark * .22:.2f}) saturate({1 - dark * .15:.2f})">{body}</g>'
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="dist/sky.svg")
     ap.add_argument("--data", help="test için yerel JSON dosyası")
+    ap.add_argument("--cache", help="servis yanıt vermezse okunacak son verinin adresi")
+    ap.add_argument("--save", help="kullanılan veriyi bu dosyaya yaz")
     ap.add_argument("--now", help="test için ISO tarih (Türkiye saati)")
     a = ap.parse_args()
-    data = json.load(open(a.data)) if a.data else fetch()
+    data = json.load(open(a.data)) if a.data else fetch(a.cache)
+    if a.save:
+        with open(a.save, "w", encoding="utf-8") as f:
+            json.dump(data, f)
     now = datetime.fromisoformat(a.now).replace(tzinfo=TZ) if a.now else datetime.now(TZ)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(render(data, now))
