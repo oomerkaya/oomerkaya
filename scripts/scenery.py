@@ -90,7 +90,7 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
     rnd = random.Random(17)
     lit = dark > .25
     # gece pus yok: uzak katmanlar koyu, yapılar gökyüzünden net ayrılır
-    tone = lambda day, haze: mix(mix(day, low, haze * (1 - dark)), "#0d142e" if haze >= .22 else "#1b2647", dark * (.84 if haze >= .22 else .7))
+    tone = lambda day, haze: mix(mix(day, low, haze * (1 - dark)), "#0d142e" if haze >= .22 else "#1b2647", dark * (.84 if haze >= .22 else .6))
 
     # 1) uzak dağlar, kışın karlı zirveler
     far, pts = ridge(rnd, 226, 30, 45, tone("#6f8cab", .45))
@@ -110,7 +110,7 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
             add(rect(x + 1, y + 1, 1.6, 1.6, "#ffd98a"))
 
     # 3) Ankara Kalesi
-    stone = tone("#8f7a6a", .25)
+    stone = mix(tone("#8f7a6a", .1), "#a8845c", .6 if night else 0)     # gece aydınlatılır
     add(path("M70 302C100 262 130 238 172 236H236C270 242 292 268 322 302Z", tone("#6d7c6a", .22)))
     wall = "M128 248v-17h5v4h5v-4h5v4h5v-4h5v17h9v-24h5v4h5v-4h5v4h5v-4h5v24h11v-18h5v4h5v-4h5v4h5v-4h5v18h9v-13h5v4h5v-4h5v13l8 9H118Z"
     add(path(wall, stone))
