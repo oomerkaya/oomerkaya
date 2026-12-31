@@ -55,6 +55,36 @@ def tree(rnd, x, y, h, month, snow, dark, mix, delay):
     return f'<g transform="translate({x:.0f} {y})"><g style="animation:sway 5s ease-in-out {delay:.1f}s infinite">{out}</g></g>'
 
 
+def gazi(add, mix, tone, lit, night, snow, dark):
+    """Gazi Üniversitesi Rektörlük binası (Mimar Kemaleddin): simetrik taş cephe, sivri kemerler, geniş saçaklar."""
+    stone = mix(tone("#e3cfa6", .06), "#8d7a5e", .45 if night else 0)
+    trim = mix(stone, "#ffffff", .22 if not night else .08)
+    deep = mix(stone, "#2a2030", .35)
+    roof = "#eef5ff" if snow else mix(tone("#a84e3a", .06), "#6b3b36", .35 if night else 0)
+    glass = "#ffd98a" if lit else mix("#38506a", "#0a0f22", dark)
+    arch = lambda x, y, w, h: path(f"M{x} {y + h}V{y + w * .7:.1f}Q{x} {y + w * .15:.1f} {x + w / 2} {y}Q{x + w} {y + w * .15:.1f} {x + w} {y + w * .7:.1f}V{y + h}Z",
+                                   glass, f'stroke="{trim}" stroke-width=".9"')
+    eave = lambda x, y, w, h: path(f"M{x - 5} {y}L{x + 6} {y - h}H{x + w - 6}L{x + w + 5} {y}Z", roof) + rect(x - 5, y, w + 10, 2, deep)
+    if lit:
+        add('<ellipse cx="216" cy="280" rx="100" ry="40" fill="url(#lamp)" opacity=".4"/>')
+    # kanatlar
+    for x in (148, 236):
+        add(rect(x, 265, 48, 37, stone) + eave(x, 265, 48, 8))
+        for k in range(4):
+            add(arch(x + 6 + k * 10.4, 270, 6, 11) + rect(x + 6 + k * 10.4, 286, 6, 9, glass, f'stroke="{trim}" stroke-width=".8"'))
+    # köşk biçimli uç bölümler
+    for x in (132, 278):
+        add(rect(x, 258, 22, 44, stone) + eave(x, 258, 22, 10) + arch(x + 6, 263, 10, 17) + arch(x + 7, 285, 8, 11))
+    # orta bölüm ve anıtsal giriş
+    add(rect(192, 254, 48, 48, stone) + eave(192, 254, 48, 12))
+    add("".join(arch(198 + k * 13, 258, 10, 14) for k in range(3)))
+    add(rect(194, 274.5, 44, 8, "#f6e6bd" if lit else trim) +
+        '<text x="216" y="280.4" text-anchor="middle" font-size="5.2" font-weight="700" fill="#3a2a1c">GAZİ ÜNİVERSİTESİ</text>')
+    add(arch(207, 284, 18, 18) + arch(196, 287, 8, 13) + arch(228, 287, 8, 13))
+    add(rect(128, 283, 176, 1.2, deep, 'opacity=".6"') + rect(130, 298, 172, 4, deep))
+    add('<path d="M216 242v-20" stroke="#d5d8e0" stroke-width="1.1"/>' + flag(216.5, 222, .6, 1.5))
+
+
 def draw(add, mix, low, dark, night, snow, wet, temp, month):
     """Sahneyi ekler; çatılardaki baca ağızlarının konumlarını döndürür."""
     rnd = random.Random(17)
@@ -142,7 +172,7 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
     chimneys = []
     while x < 900:
         bw = city.randint(36, 60)
-        open_view = 290 < x + bw / 2 < 700                    # anıtların önü açık kalsın
+        open_view = 100 < x + bw / 2 < 700                    # anıtların ve Gazi binasının önü açık kalsın
         bh = city.randint(12, 22) if open_view else city.randint(30, 56)
         y = 300 - bh
         face = tone(city.choice(["#c98f6f", "#d9c4a0", "#9fb0bd", "#b7796a", "#cfd0c8", "#8fa58f"]), .1)
@@ -171,4 +201,7 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
         i += 1
         if i % 2 == 0:
             add(tree(city, x - gap / 2, 301, city.uniform(24, 36), month, snow, dark, mix, -city.random() * 5))
-    return chimneys
+    gazi(add, mix, tone, lit, night, snow, dark)
+    for px, ph in ((118, 30), (310, 26), (322, 19)):
+        add(pine(px, 301, ph, tone("#2f5a40", .06), snow, -px % 4))
+    return [c for c in chimneys if not 124 < c[0] < 308]
