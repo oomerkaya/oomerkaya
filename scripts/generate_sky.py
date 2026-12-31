@@ -4,6 +4,7 @@ import argparse, json, math, random, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 
 import cat
+import scenery
 
 LAT, LON = 39.93, 32.86
 TZ = timezone(timedelta(hours=3))
@@ -107,7 +108,7 @@ def render(data, now):
     add = s.append
     add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
         f'aria-label="Ankara {now:%H:%M}: {describe(code)}, {round(temp)} derece">')
-    add("<style>" + cat.CSS +
+    add("<style>" + cat.CSS + scenery.CSS +
         "@keyframes flap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-.6)}}"
         "@keyframes fly{from{transform:translate(-80px,0)}to{transform:translate(1040px,-40px)}}"
         "@keyframes smoke{0%{opacity:0;transform:translate(0,0) scale(.4)}20%{opacity:.5}100%{opacity:0;transform:translate(var(--dx),-52px) scale(2.2)}}"
@@ -204,51 +205,15 @@ def render(data, now):
                 f'style="animation:flap {rnd.uniform(.45, .65):.2f}s ease-in-out {-rnd.random():.2f}s infinite"/></g>')
         add("</g></g>")
 
-    # uzak tepeler
-    far = mix(mix("#7895ad", low, .35), "#0f1631", dark * .85)
-    add(f'<path d="M0 262C90 216 160 232 240 244S390 196 480 222 640 252 720 224 850 214 900 232V{H}H0Z" fill="{far}"/>')
-
-    # orta plan: Anıtkabir, Kocatepe, Atakule
-    midc = mix(mix("#5f7890", low, .2), "#111a36", dark * .85)
-    add(f'<g fill="{midc}">')
-    add('<path d="M300 300V262Q390 230 480 262V300Z"/>')                      # Anıttepe
-    add('<path d="M345 224h90v5h-90zM348 248h84v8h-84z"/>')                  # Anıtkabir
-    add("".join(f'<rect x="{352 + i * 8.6:.1f}" y="229" width="3.6" height="19"/>' for i in range(10)))
-    add('<path d="M540 300v-44h70v44zM548 256q27-42 54 0z"/>')               # Kocatepe
-    add("".join(f'<path d="M{x} 300V190l3-18 3 18V300z"/><rect x="{x - 2}" y="214" width="10" height="3"/>' for x in (526, 618)))
-    add('<path d="M668 300 675 184h8l7 116z"/><ellipse cx="679" cy="176" rx="27" ry="15"/><ellipse cx="679" cy="162" rx="15" ry="9"/>'
-        '<rect x="677.5" y="122" width="3" height="34"/></g>')
-    add('<circle cx="679" cy="121" r="2.2" fill="#ff4d4d" style="animation:blinker 1.8s infinite"/>')
-
-    # ön plan binalar ve pencereler
+    chimneys = scenery.draw(add, mix, low, dark, night, snow, rain, temp, now.month)
     city = random.Random(5)
-    near = mix(mix("#3f5268", low, .12), "#0a0f22", dark * .85)
-    x = -6
-    lights = .46 if night else (.2 if dark > .2 or rain or snow else 0)
-    while x < W:
-        bw, bh = city.randint(32, 62), city.randint(24, 58)
-        if 300 < x + bw / 2 < 640:
-            bh = city.randint(14, 30)                                        # anıtların önü açık kalsın
-        y = GROUND - bh
-        add(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh + 2}" fill="{near}"/>')
-        for wx in range(x + 6, x + bw - 7, 11):
-            for wy in range(y + 7, GROUND - 8, 13):
-                v = city.random()
-                if v < lights:
-                    flick = f' style="animation:glow {3 + v * 9:.1f}s ease-in-out infinite"' if v < .12 else ""
-                    add(f'<rect x="{wx}" y="{wy}" width="5" height="7" rx="1" fill="{"#ffd98a" if v > .06 else "#bfe0ff"}"{flick}/>')
-                else:
-                    add(f'<rect x="{wx}" y="{wy}" width="5" height="7" rx="1" fill="#fff" opacity=".1"/>')
-        if snow:
-            add(f'<rect x="{x - 1}" y="{y - 3}" width="{bw + 2}" height="5" rx="2.5" fill="#eef5ff"/>')
-        x += bw + city.randint(1, 5)
 
     # baca dumanları (rüzgârla yatar)
     if temp < 16:
-        for cx in (70, 232, 452):
-            add(f'<rect x="{cx - 4}" y="240" width="8" height="34" fill="{near}"/><g transform="translate({cx} 238)" fill="{mix("#e8ecf2", "#6b748c", dark)}">')
+        for cx, cy in chimneys:
+            add(f'<g transform="translate({cx:.0f} {cy})" fill="{mix("#e8ecf2", "#6b748c", dark)}">')
             for i in range(5):
-                add(f'<g style="--dx:{8 + wind * 1.6:.0f}px;animation:smoke 5s ease-out {-i:.0f}s infinite;opacity:0"><circle r="5"/></g>')
+                add(f'<g style="--dx:{8 + wind * 1.6:.0f}px;animation:smoke 5s ease-out {-i:.0f}s infinite;opacity:0"><circle r="4"/></g>')
             add("</g>")
 
     # duvar
