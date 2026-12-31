@@ -267,7 +267,7 @@ def render(data, now):
     if fog:
         for yy, d in ((165, 19), (225, 27), (275, 23)):
             add(f'<g style="animation:haze {d}s ease-in-out infinite"><rect x="-100" y="{yy}" width="1100" height="70" fill="url(#mist)"/></g>')
-    add(draw_cat(night and not (rain or storm), rain, snow or temp <= 3, dark))
+    add(cat.draw(night and not (rain or storm), rain, snow or temp <= 3))
     if rain:
         add('<g stroke="#cfe6ff" stroke-linecap="round">')
         for i in range(190 if heavy else 110):
@@ -311,21 +311,6 @@ def render(data, now):
         f'<text x="15" y="104" font-size="11.5" opacity=".8">Gün doğumu {sunrise:%H:%M} · Gün batımı {sunset:%H:%M}</text></g>')
     add("</g></svg>")
     return "".join(s)
-
-
-def draw_cat(asleep, umbrella, scarf, dark):
-    rnd = random.Random(9)
-    p = [f'<g transform="translate({760 if not asleep else 752} 299)"><ellipse cy="1" rx="56" ry="5.5" fill="#000" opacity=".3"/>']
-    if umbrella:
-        p.append('<g><path d="M-46-50V-168" stroke="#3b3b48" stroke-width="3.5"/>'
-                 '<path d="M-120-158Q-108-214-46-216T28-158q-18-12-37 0-18-12-37 0-18-12-37 0-18-12-37 0Z" fill="#d7263d"/>'
-                 '<path d="M-46-216Q-84-198-83-158M-46-216Q-8-198-9-158M-46-216V-158" fill="none" stroke="#8e1426" stroke-width="1.5"/>'
-                 '<path d="M-46-216v-8" stroke="#3b3b48" stroke-width="3"/></g>')
-    p.append(cat.sleeping(rnd, scarf) if asleep else cat.sitting(rnd, dark, not umbrella, scarf))
-    # gece sahnenin ışığına uyum
-    p.append("</g>")
-    body = "".join(p)
-    return f'<g style="filter:brightness({1 - dark * .22:.2f}) saturate({1 - dark * .15:.2f})">{body}</g>'
 
 
 def main():
