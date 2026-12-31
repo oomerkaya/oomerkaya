@@ -4,6 +4,7 @@ import argparse, json, math, random, re, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 
 import cat
+import lettering
 import scenery
 
 LAT, LON = 39.93, 32.86
@@ -260,9 +261,10 @@ def render(data, now):
             '<path d="M560 40l-30 70h24l-38 90 76-106h-28l30-54z" fill="#fffbe0"/></g>')
 
     # isim ve bilgi kartı
-    add('<g fill="#fff" stroke="#0d1428" stroke-opacity=".55" stroke-width="4" paint-order="stroke" stroke-linejoin="round">'
-        '<text x="28" y="48" font-size="34" font-weight="700">Ömer Faruk Kaya</text>'
-        '<text x="29" y="72" font-size="14" font-weight="600">Gazi Üniversitesi · Yönetim Bilişim Sistemleri</text></g>')
+    for dx, colour, alpha in ((1.6, "#0d1428", .6), (0, "#ffffff", 1)):          # gölge + beyaz yazı
+        add(f'<g fill="{colour}" opacity="{alpha}">'
+            f'<text x="{28 + dx}" y="{48 + dx}" font-size="33" font-weight="700">Ömer Faruk Kaya</text>'
+            f'<text x="{29 + dx}" y="{72 + dx}" font-size="13.4" font-weight="600">Gazi Üniversitesi · Yönetim Bilişim Sistemleri</text></g>')
     fetched = data.get("fetched_at")
     stale = bool(fetched) and now - datetime.fromisoformat(fetched) > timedelta(hours=1)
     status = f"ANKARA · hava verisi {datetime.fromisoformat(fetched):%H:%M}" if stale else f"ANKARA · {now:%d.%m.%Y %H:%M}"
@@ -275,7 +277,7 @@ def render(data, now):
         f'<text x="15" y="89" font-size="11.5" opacity=".8">Nem %{round(cur["relative_humidity_2m"])} · Rüzgâr {round(wind)} km/sa</text>'
         f'<text x="15" y="104" font-size="11.5" opacity=".8">Gün doğumu {sunrise:%H:%M} · Gün batımı {sunset:%H:%M}</text></g>')
     add("</g></svg>")
-    return shield("".join(s))
+    return shield(lettering.outline("".join(s)))
 
 
 def shield(svg):
