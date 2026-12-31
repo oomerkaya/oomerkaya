@@ -209,7 +209,7 @@ def render(data, now):
     city = random.Random(5)
 
     # baca dumanları (rüzgârla yatar)
-    if temp < 16:
+    if temp < 16 and dark < .6:          # gece duman pus gibi görünmesin
         for cx, cy in chimneys:
             add(f'<g transform="translate({cx:.0f} {cy})" fill="{mix("#e8ecf2", "#6b748c", dark)}">')
             for i in range(5):

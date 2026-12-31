@@ -66,7 +66,7 @@ def gazi(add, mix, tone, lit, night, snow, dark):
                                    glass, f'stroke="{trim}" stroke-width=".9"')
     eave = lambda x, y, w, h: path(f"M{x - 5} {y}L{x + 6} {y - h}H{x + w - 6}L{x + w + 5} {y}Z", roof) + rect(x - 5, y, w + 10, 2, deep)
     if lit:
-        add('<ellipse cx="216" cy="280" rx="100" ry="40" fill="url(#lamp)" opacity=".4"/>')
+        add('<ellipse cx="216" cy="292" rx="96" ry="20" fill="url(#lamp)" opacity=".18"/>')
     # kanatlar
     for x in (148, 236):
         add(rect(x, 265, 48, 37, stone) + eave(x, 265, 48, 8))
@@ -89,7 +89,8 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
     """Sahneyi ekler; çatılardaki baca ağızlarının konumlarını döndürür."""
     rnd = random.Random(17)
     lit = dark > .25
-    tone = lambda day, haze: mix(mix(day, low, haze), "#0b1028", dark * .86)
+    # gece pus yok: uzak katmanlar koyu, yapılar gökyüzünden net ayrılır
+    tone = lambda day, haze: mix(mix(day, low, haze * (1 - dark)), "#0d142e" if haze >= .22 else "#1b2647", dark * (.84 if haze >= .22 else .7))
 
     # 1) uzak dağlar, kışın karlı zirveler
     far, pts = ridge(rnd, 226, 30, 45, tone("#6f8cab", .45))
@@ -121,7 +122,7 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
     shade = mix(marble, "#2a2436", .45)
     add(path("M300 302C322 270 348 258 372 257H452C482 260 506 278 524 302Z", tone("#5f7462", .2)))
     if lit:
-        add('<ellipse cx="412" cy="240" rx="74" ry="30" fill="url(#lamp)" opacity=".55"/>')
+        add('<ellipse cx="412" cy="240" rx="74" ry="30" fill="url(#lamp)" opacity=".18"/>')
     for i, (x, w) in enumerate(((356, 112), (361, 102), (366, 92))):
         add(rect(x, 254 - i * 3.5, w, 3.5, marble if i % 2 == 0 else shade))
     add(rect(370, 223, 84, 24, shade))
@@ -144,7 +145,7 @@ def draw(add, mix, low, dark, night, snow, wet, temp, month):
                                       for y in (top + 27, top + 48)) +
                               f'<path d="M{x} {top}v-5" stroke="{dome}" stroke-width="1"/>')
     if lit:
-        add('<ellipse cx="583" cy="250" rx="72" ry="52" fill="url(#lamp)" opacity=".4"/>')
+        add('<ellipse cx="583" cy="270" rx="56" ry="32" fill="url(#lamp)" opacity=".16"/>')
         body, dome = mix(body, "#8d8577", .45), mix(dome, "#6f7f96", .45)
     add(minaret(538, 196) + minaret(628, 196))
     add(rect(549, 257, 68, 45, body) + path("M560 257C560 222 606 222 606 257Z", dome) + rect(558, 254, 50, 4, body))
