@@ -1,0 +1,35 @@
+name: Ankara gökyüzü
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/generate_sky.py", ".github/workflows/sky.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sky
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Banner üret
+        run: mkdir -p dist && python3 scripts/generate_sky.py --out dist/sky.svg
+      - name: output dalına yayınla (tek commit, geçmiş şişmez)
+        run: |
+          cd dist
+          git init -q -b output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sky.svg
+          git commit -qm "Ankara gökyüzü güncellendi"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
+        env:
+          GH_TOKEN: ${{ github.token }}
